@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG工单演示 - DeepRole</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📋</text></svg>">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0f0f1a;color:#e0e0e0;font-family:'Segoe UI','PingFang SC',sans-serif;min-height:100vh}
+.topbar{background:#1a1a2e;padding:12px 24px;display:flex;align-items:center;gap:16px;border-bottom:1px solid #2a2a4e}
+.topbar h1{font-size:18px;color:#b8b8ff}
+.topbar a{color:#888;text-decoration:none;font-size:14px}
+.topbar a:hover{color:#b8b8ff}
+.container{max-width:1200px;margin:0 auto;padding:20px}
+.panel{background:#1a1a2e;border-radius:12px;padding:20px;margin-bottom:16px;border:1px solid #2a2a4e}
+.panel h2{font-size:16px;color:#b8b8ff;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:768px){.grid{grid-template-columns:1fr}}
+select,input[type=text]{width:100%;padding:10px;background:#252540;border:1px solid #3a3a5e;border-radius:8px;color:#e0e0e0;font-size:14px;margin-bottom:8px}
+textarea{width:100%;padding:10px;background:#252540;border:1px solid #3a3a5e;border-radius:8px;color:#e0e0e0;font-size:14px;resize:vertical;min-height:80px}
+button{padding:8px 20px;background:#4a4a8a;border:none;border-radius:8px;color:#fff;cursor:pointer;font-size:14px}
+button:hover{background:#5a5aaa}
+button.primary{background:#6c5ce7}
+button.primary:hover{background:#7c6cf7}
+.result-box{background:#252540;border-radius:8px;padding:12px;margin-top:8px;font-size:14px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.result-box .meta{color:#888;font-size:12px;margin-top:8px}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;margin:2px}
+.tag.vector{background:#2d5a2d;color:#8f8}
+.tag.keyword{background:#5a4a2d;color:#ff8}
+.tag.miss{background:#5a2d2d;color:#f88}
+.ans-box{background:#1a2a2e;border-left:3px solid #6c5ce7;padding:8px 12px;margin:4px 0;border-radius:0 8px 8px 0;font-size:13px}
+.loading{color:#888;font-style:italic}
+.stats{display:flex;gap:12px;flex-wrap:wrap}
+.stat-card{background:#252540;border-radius:8px;padding:12px;text-align:center;min-width:80px;flex:1}
+.stat-card .num{font-size:24px;color:#b8b8ff;font-weight:bold}
+.stat-card .label{font-size:11px;color:#888;margin-top:4px}
+select option{background:#1a1a2e}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>📋 RAG工单演示</h1>
+  <a href="/chat">← 返回对话</a>
+  <a href="/dashboard">📈 仪表盘</a>
+  <span style="flex:1"></span>
+  <span style="color:#666;font-size:12px">工单向量库: 3201 chunks | 混合检索(向量+关键词)</span>
+</div>
+
+<div class="container">
+
+<!-- 指标卡片 -->
+<div class="panel">
+  <h2>📊 检索指标</h2>
+  <div class="stats">
+    <div class="stat-card"><div class="num">85.7%</div><div class="label">Hit Rate</div></div>
+    <div class="stat-card"><div class="num">0.741</div><div class="label">MRR</div></div>
+    <div class="stat-card"><div class="num">0.307</div><div class="label">Precision</div></div>
+    <div class="stat-card"><div class="num">0.220</div><div class="label">Recall</div></div>
+    <div class="stat-card"><div class="num">12/14</div><div class="label">通过率</div></div>
+  </div>
+</div>
+
+<div class="grid">
+
+<!-- 左侧：工单问答 -->
+<div>
+  <div class="panel">
+    <h2>🔍 工单问答</h2>
+    <select id="woSelect" onchange="loadQuestions()">
+      <option value="03">工单03 - 表格解析 (14题)</option>
+      <option value="04">工单04 - 图像解析 (2题)</option>
+      <option value="11">工单11 - Embedding微调 (4题)</option>
+      <option value="12">工单12 - LightRAG (4题)</option>
+    </select>
+    <select id="qSelect"><option>选择验收问题...</option></select>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="customQ" placeholder="或输入自定义问题..." style="flex:1">
+      <button class="primary" onclick="doQA()">问答</button>
+      <button onclick="doSearch()">仅检索</button>
+    </div>
+    <div id="qaResult" class="result-box" style="display:none"></div>
+  </div>
+
+  <div class="panel">
+    <h2>📖 检索详情</h2>
+    <div id="searchDetail" style="font-size:13px;color:#aaa">点击"仅检索"或"问答"查看来源</div>
+  </div>
+</div>
+
+<!-- 右侧：评估报告 -->
+<div>
+  <div class="panel">
+    <h2>📑 工单03 验收问题</h2>
+    <div id="questionList" style="font-size:13px;max-height:400px;overflow-y:auto"></div>
+  </div>
+
+  <div class="panel">
+    <h2>🔄 已知局限</h2>
+    <div style="font-size:13px;color:#aaa;line-height:1.6">
+      <p>• <strong>Q33 (军用占比)</strong> — BGE embedding 语义鸿沟，"军用领域收入占比"≠"视频指挥控制类占比 90.36%"</p>
+      <p>• <strong>Q95 (技术标准)</strong> — "技术标准"向量匹配偏向知识产权页，而非Page 26</p>
+      <p>• <strong>LLM生成超时</strong> — CPU推理Ollama 7B，部分长上下文问题需等待60-300s</p>
+      <p>• 加HyDE/Reranker可解决语义鸿沟，加GPU可解决超时</p>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<script>
+let questions = [];
+
+function loadQuestions() {
+  const wo = document.getElementById('woSelect').value;
+  fetch('/api/tickets/questions?wo=' + wo)
+    .then(r => r.json())
+    .then(d => {
+      questions = d.questions;
+      const sel = document.getElementById('qSelect');
+      sel.innerHTML = '<option value="">选择验收问题...</option>' +
+        questions.map(q => '<option value="'+q.id+'">Q'+q.id+': '+q.question.slice(0,60)+'</option>').join('');
+      // 显示问题列表
+      document.getElementById('questionList').innerHTML = questions.map(q =>
+        '<div style="padding:6px 0;border-bottom:1px solid #2a2a4e">' +
+        '<strong>Q'+q.id+'</strong> '+q.question.slice(0,80)+'...</div>').join('');
+    });
+}
+
+function getQuestion() {
+  const sel = document.getElementById('qSelect');
+  const custom = document.getElementById('customQ').value.trim();
+  if (custom) return custom;
+  const idx = sel.selectedIndex;
+  if (idx > 0 && questions[idx-1]) return questions[idx-1].question;
+  return '';
+}
+
+function doSearch() {
+  const q = getQuestion();
+  if (!q) { alert('请选择或输入问题'); return; }
+  document.getElementById('qaResult').style.display = 'block';
+  document.getElementById('qaResult').innerHTML = '<div class="loading">检索中...</div>';
+  document.getElementById('searchDetail').innerHTML = '<div class="loading">检索中...</div>';
+  
+  fetch('/api/tickets/search?q=' + encodeURIComponent(q) + '&top_k=10')
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById('qaResult').innerHTML =
+        '<div style="color:#8f8">✅ 检索完成, 命中 ' + d.total + ' 块</div>';
+      document.getElementById('searchDetail').innerHTML = d.results.map((r,i) =>
+        '<div style="padding:6px 0;border-bottom:1px solid #2a2a4e">' +
+        '<span class="tag ' + r.source + '">' + r.source + '</span> ' +
+        '<strong>P' + r.page + '</strong> [' + r.pdf + '] ' +
+        '<span style="color:#888">score=' + r.score + '</span><br>' +
+        '<span style="font-size:12px;color:#aaa">' + r.text.slice(0,120) + '...</span></div>'
+      ).join('');
+    });
+}
+
+function doQA() {
+  const q = getQuestion();
+  if (!q) { alert('请选择或输入问题'); return; }
+  document.getElementById('qaResult').style.display = 'block';
+  document.getElementById('qaResult').innerHTML = '<div class="loading">⏳ 生成中 (CPU较慢，请等待30-300s)...</div>';
+  
+  fetch('/api/tickets/qa', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+    body: 'q=' + encodeURIComponent(q)
+  })
+  .then(r => r.json())
+  .then(d => {
+    const pages = d.pages ? d.pages.join(', ') : '—';
+    document.getElementById('qaResult').innerHTML =
+      '<div class="ans-box">' + d.answer + '</div>' +
+      '<div class="meta">⏱ ' + d.time_s + 's | 📄 ' + d.chunks + ' chunks | 来源页: ' + pages + '</div>';
+    // 同时做检索展示来源
+    doSearchLight(q);
+  })
+  .catch(e => {
+    document.getElementById('qaResult').innerHTML = '<div style="color:#f88">❌ 错误: ' + e + '</div>';
+  });
+}
+
+function doSearchLight(q) {
+  fetch('/api/tickets/search?q=' + encodeURIComponent(q) + '&top_k=5')
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById('searchDetail').innerHTML = d.results.map((r,i) =>
+        '<div style="padding:4px 0;font-size:12px;border-bottom:1px solid #2a2a4e">' +
+        '<span class="tag ' + r.source + '">' + r.source + '</span> ' +
+        'P' + r.page + ' [' + r.pdf + '] score=' + r.score + '</div>'
+      ).join('');
+    });
+}
+
+// 初始化
+loadQuestions();
+</script>
+</body>
+</html>

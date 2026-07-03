@@ -1,0 +1,34 @@
+# 环境变量 / 密钥
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pkl
+*.pyo
+
+# 模型权重（体积大，不上传）
+*.bin
+*.safetensors
+*.gguf
+
+# IDE
+.idea/
+.vscode/
+.codegraph/
+
+# 虚拟环境
+.venv/
+.venv_deeprole/
+.venv_rag/
+venv/
+
+# 工具内部文件
+CLAUDE.md
+
+# 保密模块（工单代码）
+unified_lib/
+
+# 无关子项目
+minimind-master/
+Hermes Agent AI自进化项目/

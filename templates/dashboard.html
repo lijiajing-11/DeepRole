@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>DeepRole - 我的数据</title>
+<style>
+:root{--bg:#f5f6fa;--text:#1a1a2e;--sub:#6b7280;--acc:#4f46e5;--alc:#eef2ff;--bd:#e5e7eb;--grn:#059669;--amb:#d97706;--pink:#ec4899}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,Inter,'PingFang SC','Microsoft YaHei',sans-serif;background:linear-gradient(135deg,#f0f2ff,#f5f6fa,#e8edff);min-height:100vh;display:flex;justify-content:center;align-items:center;padding:20px}
+.container{width:92%;max-width:740px;padding:10px}
+.header{text-align:center;margin-bottom:28px;animation:fadeUp 0.5s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.header h2{font-size:24px;font-weight:800;background:linear-gradient(135deg,#4f46e5,#7c3aed);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.header p{font-size:13px;color:var(--sub);margin-top:4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+.card{background:#fff;border-radius:16px;padding:22px 16px;box-shadow:0 2px 12px rgba(0,0,0,0.04);text-align:center;transition:all 0.25s ease;border:1px solid rgba(0,0,0,0.03)}
+.card:hover{transform:translateY(-3px);box-shadow:0 6px 20px rgba(0,0,0,0.07)}
+.card .num{font-size:32px;font-weight:800;color:var(--acc);line-height:1.2}
+.card .lbl{font-size:12px;color:var(--sub);margin-top:4px;font-weight:500}
+.card-simple{background:#fff;border-radius:16px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,0.04);margin-bottom:14px;border:1px solid rgba(0,0,0,0.03);transition:all 0.25s ease}
+.card-simple:hover{box-shadow:0 4px 16px rgba(0,0,0,0.06)}
+.card-simple .title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.bar-wrap{margin:8px 0;background:#e5e7eb;border-radius:8px;height:10px;overflow:hidden}
+.bar{height:100%;border-radius:8px;transition:width 0.8s cubic-bezier(.34,1.56,.64,1)}
+.bar.purple{background:linear-gradient(90deg,#4f46e5,#7c3aed)}.bar.green{background:linear-gradient(90deg,#059669,#34d399)}.bar.amber{background:linear-gradient(90deg,#d97706,#fbbf24)}.bar.pink{background:linear-gradient(90deg,#ec4899,#f472b6)}
+.role-row{display:flex;justify-content:space-between;font-size:13px;margin:6px 0;color:var(--text)}
+.role-row .pct{color:var(--sub);font-size:12px}
+.btn-back{display:block;text-align:center;padding:12px;border-radius:12px;border:2px solid var(--bd);color:var(--acc);font-size:14px;text-decoration:none;font-weight:600;transition:all 0.2s}
+.btn-back:hover{background:var(--alc);border-color:var(--acc);transform:translateY(-1px)}
+.empty-state{text-align:center;padding:30px;color:var(--sub);font-size:13px}
+@media(max-width:550px){
+  .grid{grid-template-columns:1fr 1fr;gap:10px}
+  .card .num{font-size:26px}
+  .container{width:100%;padding:0}
+}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">
+  <h2>📊 我的对话数据</h2>
+  <p id="uname"></p>
+</div>
+<div class="grid">
+<div class="card"><div class="num" id="totalMsg">0</div><div class="lbl">💬 总消息数</div></div>
+<div class="card"><div class="num" id="totalFav">0</div><div class="lbl">⭐ 收藏数</div></div>
+<div class="card"><div class="num" id="totalShares">0</div><div class="lbl">🔗 分享链接</div></div>
+<div class="card"><div class="num" id="favRole">-</div><div class="lbl">🎭 最爱角色</div></div>
+</div>
+<div class="card-simple">
+<div class="title">🎭 角色使用分布</div><div id="roleDist"><div class="empty-state">暂无数据</div></div>
+</div>
+<div class="card-simple">
+<div class="title">🎨 人格使用分布</div><div id="personaDist"><div class="empty-state">暂无数据</div></div>
+</div>
+<a href="/chat" class="btn-back">← 返回对话</a>
+</div>
+<script>
+var un=localStorage.getItem('uname')||'guest';
+document.getElementById('uname').textContent='👤 '+un;
+var colors=['purple','green','amber','pink','purple'];
+
+function animateBars(){
+  document.querySelectorAll('.bar').forEach(function(bar,i){
+    var w=bar.getAttribute('data-width');
+    setTimeout(function(){bar.style.width=w;},i*80);
+  });
+}
+
+fetch('/api/my_stats?u='+encodeURIComponent(un)).then(function(r){return r.json()}).then(function(d){
+  document.getElementById('totalMsg').textContent=d.total||0;
+  document.getElementById('favRole').textContent=d.fav||'-';
+  if(d.roleDist&&d.roleDist.length){
+    var rh='',total=0;
+    d.roleDist.forEach(function(x){total+=x.cnt});
+    d.roleDist.forEach(function(x,i){
+      var pct=Math.round(x.cnt/total*100);
+      rh+='<div class="role-row"><span>'+x.role+'</span><span><b>'+x.cnt+'</b> <span class="pct">('+pct+'%)</span></span></div>'+
+          '<div class="bar-wrap"><div class="bar '+colors[i]+'" data-width="'+pct+'%" style="width:0%"></div></div>';
+    });
+    document.getElementById('roleDist').innerHTML=rh;
+  }
+  if(d.personaDist&&d.personaDist.length){
+    var ph='',ptotal=0;
+    d.personaDist.forEach(function(x){ptotal+=x.cnt});
+    d.personaDist.forEach(function(x,i){
+      var pct=Math.round(x.cnt/ptotal*100);
+      ph+='<div class="role-row"><span>'+x.persona+'</span><span><b>'+x.cnt+'</b> <span class="pct">('+pct+'%)</span></span></div>'+
+          '<div class="bar-wrap"><div class="bar '+colors[i+2]+'" data-width="'+pct+'%" style="width:0%"></div></div>';
+    });
+    document.getElementById('personaDist').innerHTML=ph;
+  }
+  setTimeout(animateBars,300);
+});
+fetch('/api/favorites?u='+encodeURIComponent(un)).then(function(r){return r.json()}).then(function(d){
+  document.getElementById('totalFav').textContent=(d&&d.length)||0;
+});
+fetch('/api/my_shares?u='+encodeURIComponent(un)).then(function(r){return r.json()}).then(function(d){
+  document.getElementById('totalShares').textContent=(d&&d.length)||0;
+});
+</script>
+</body>
+</html>

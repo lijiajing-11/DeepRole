@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>DeepRole - 今日推荐</title>
+<style>
+:root{--bg:#f5f6fa;--text:#1a1a2e;--sub:#6b7280;--acc:#4f46e5;--alc:#eef2ff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,Inter,'PingFang SC','Microsoft YaHei',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(135deg,#0f0c29,#302b63,#24243e)}
+.bg-orbs{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:0.25;animation:orbFloat 20s ease-in-out infinite}
+.orb:nth-child(1){width:450px;height:450px;background:#4f46e5;top:-15%;right:-10%;animation-delay:0s}
+.orb:nth-child(2){width:350px;height:350px;background:#ec4899;bottom:-10%;left:-10%;animation-delay:-8s}
+.orb:nth-child(3){width:300px;height:300px;background:#7c3aed;top:30%;left:55%;animation-delay:-15s}
+@keyframes orbFloat{0%,100%{transform:translate(0,0)scale(1)}25%{transform:translate(60px,-60px)scale(1.1)}50%{transform:translate(-40px,50px)scale(0.9)}75%{transform:translate(30px,30px)scale(1.05)}}
+.bg-grid{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.06;background-image:linear-gradient(rgba(255,255,255,0.1)1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.1)1px,transparent 1px);background-size:40px 40px}
+.card{background:rgba(255,255,255,0.9);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:24px;padding:36px 32px;width:460px;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,0.12),0 0 0 1px rgba(255,255,255,0.3);z-index:1;border:1px solid rgba(255,255,255,0.2);animation:fadeIn 0.6s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(24px)scale(0.97)}to{opacity:1;transform:translateY(0)scale(1)}}
+.avatar{font-size:56px;margin-bottom:10px;display:inline-block;animation:bounce 2s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+h2{font-size:20px;color:var(--text);margin-bottom:6px;font-weight:800}
+.quiz-step{animation:stepIn 0.4s ease}
+@keyframes stepIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.quiz-q{font-size:15px;color:var(--text);margin-bottom:14px;font-weight:600;line-height:1.4}
+.quiz-options{display:flex;flex-direction:column;gap:8px}
+.quiz-btn{padding:12px 18px;border-radius:14px;border:2px solid #e5e7eb;background:#fff;font-size:14px;cursor:pointer;transition:all 0.25s ease;color:var(--text);text-align:left;display:flex;align-items:center;gap:10px}
+.quiz-btn:hover{background:var(--alc);border-color:var(--acc);color:var(--acc);transform:translateX(6px)}
+.quiz-btn:active{transform:translateX(3px)}
+.quiz-btn.chosen{background:var(--alc);border-color:var(--acc);color:var(--acc);font-weight:600;box-shadow:0 0 0 3px rgba(79,70,229,0.12)}
+.result-box{display:none;animation:fadeIn 0.5s ease}
+.result-badge{display:inline-block;padding:10px 28px;border-radius:100px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-size:16px;font-weight:700;margin:10px 0;box-shadow:0 4px 14px rgba(79,70,229,0.3)}
+.result-quote{font-size:14px;color:var(--sub);margin:14px 0;font-style:italic;line-height:1.7;padding:0 10px}
+.result-icon{font-size:64px;margin-bottom:8px;display:inline-block;animation:bounce 2s ease-in-out infinite}
+.progress{width:100%;height:5px;background:rgba(229,231,235,0.6);border-radius:3px;margin-top:20px;overflow:hidden}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--acc),#7c3aed,#ec4899);background-size:200% 100%;border-radius:3px;transition:width 0.4s ease;animation:shimmer 2s ease-in-out infinite}
+@keyframes shimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.stats{font-size:11px;color:var(--sub);margin-top:12px;line-height:1.6}
+.stats span{display:inline-block;margin:0 8px}
+.btn-go{display:inline-block;padding:12px 36px;border-radius:12px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font-size:15px;font-weight:600;cursor:pointer;border:none;margin-top:16px;transition:all 0.2s;letter-spacing:0.5px}
+.btn-go:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(79,70,229,0.35)}
+.btn-go:active{transform:translateY(0)}
+.step-indicators{display:flex;justify-content:center;gap:8px;margin-bottom:16px}
+.dot{width:8px;height:8px;border-radius:50%;background:#d1d5db;transition:all 0.3s ease}
+.dot.active{background:var(--acc);transform:scale(1.3);box-shadow:0 0 6px rgba(79,70,229,0.4)}
+.dot.done{background:#818cf8}
+@media(max-width:500px){
+  .card{width:94%;padding:28px 20px;border-radius:18px}
+  h2{font-size:18px}.quiz-btn{font-size:13px;padding:10px 14px}
+  .avatar{font-size:44px}
+}
+</style>
+</head>
+<body>
+<div class="bg-orbs"><div class="orb"></div><div class="orb"></div><div class="orb"></div></div>
+<div class="bg-grid"></div>
+<div class="card">
+<div class="avatar" id="av">🎭</div>
+<h2>测测你今天的角色人格</h2>
+<div class="step-indicators" id="dots">
+  <div class="dot active"></div>
+  <div class="dot"></div>
+  <div class="dot"></div>
+</div>
+<div class="quiz-step" id="step1">
+<div class="quiz-q">1. 今天的心情更接近？</div>
+<div class="quiz-options">
+<div class="quiz-btn" onclick="pick(1,'A',this)"><span style="font-size:22px">😤</span> 烦躁，想怼人</div>
+<div class="quiz-btn" onclick="pick(1,'B',this)"><span style="font-size:22px">🌸</span> 平和，想被治愈</div>
+<div class="quiz-btn" onclick="pick(1,'C',this)"><span style="font-size:22px">💪</span> 充满干劲</div>
+</div>
+</div>
+<div class="quiz-step" id="step2" style="display:none">
+<div class="quiz-q">2. 你现在最需要什么？</div>
+<div class="quiz-options">
+<div class="quiz-btn" onclick="pick(2,'A',this)"><span style="font-size:22px">🗣️</span> 一顿吐槽输出</div>
+<div class="quiz-btn" onclick="pick(2,'B',this)"><span style="font-size:22px">🫂</span> 温柔的陪伴倾听</div>
+<div class="quiz-btn" onclick="pick(2,'C',this)"><span style="font-size:22px">📊</span> 专业分析和建议</div>
+</div>
+</div>
+<div class="quiz-step" id="step3" style="display:none">
+<div class="quiz-q">3. 你更喜欢哪种交流方式？</div>
+<div class="quiz-options">
+<div class="quiz-btn" onclick="pick(3,'A',this)"><span style="font-size:22px">🔥</span> 直来直去别磨叽</div>
+<div class="quiz-btn" onclick="pick(3,'B',this)"><span style="font-size:22px">💕</span> 轻声细语慢慢聊</div>
+<div class="quiz-btn" onclick="pick(3,'C',this)"><span style="font-size:22px">🧠</span> 理性客观讲逻辑</div>
+</div>
+</div>
+<div class="result-box" id="result">
+<div class="result-icon" id="rav">🎉</div>
+<h2 id="rtitle">今日推荐</h2>
+<div class="result-badge" id="rbadge"></div>
+<div class="result-quote" id="rquote"></div>
+<div class="stats">
+  <span>💬 已对话 <b id="tmsgs">0</b> 次</span>
+  <span>⭐ 最爱角色 <b id="frole">-</b></span>
+</div>
+<button class="btn-go" onclick="go()">🚀 开始对话</button>
+</div>
+<div class="progress"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+</div>
+<script>
+var un=localStorage.getItem('uname')||'guest';
+(function(){
+  var h=new Date().getHours();
+  var icons=['🌙','🌅','☀️','🌤️','🌙'];
+  document.getElementById('av').textContent=h<6?icons[4]:h<9?icons[1]:h<17?icons[2]:h<19?icons[3]:icons[4];
+})();
+
+var score={A:0,B:0,C:0},step=1;
+var roles=['虚拟朋友','心理医生','律师','投资分析师','奶茶师'];
+var emojis=['👥','🏥','⚖️','📈','🧋'];
+var quotes={
+  'A':["干就完了！今天适合暴躁输出 🔥","别憋着，找个角色狠狠吐槽 😤","生活需要一点暴脾气 🍺"],
+  'B':["温柔以待，今天值得被治愈 🌸","慢慢来，一切都会好起来的 💕","找个知性的灵魂聊聊天吧 🍵"],
+  'C':["理性思考，专业分析走起 📊","用逻辑和智慧打开今天 🧠","冷静客观，做出最优选择 💡"]
+};
+
+function pick(n,opt,el){
+  // Deselect siblings
+  var parent=el.parentElement;
+  for(var i=0;i<parent.children.length;i++)parent.children[i].classList.remove('chosen');
+  el.classList.add('chosen');
+
+  score[opt]++;
+
+  // Update progress
+  document.getElementById('pbar').style.width=(n*33)+'%';
+
+  // Update dot indicators
+  var dots=document.getElementById('dots').children;
+  for(var i=0;i<dots.length;i++){
+    if(i+1===n)dots[i].className='dot done';
+    else if(i+1===n+1)dots[i].className='dot active';
+  }
+
+  if(n<3){
+    document.getElementById('step'+n).style.display='none';
+    step=n+1;
+    document.getElementById('step'+step).style.display='block';
+  }else{
+    setTimeout(showResult,300);
+  }
+}
+
+function showResult(){
+  document.getElementById('step3').style.display='none';
+  var mood=score.A>=score.B&&score.A>=score.C?'A':score.B>=score.C?'B':'C';
+  var rc=roles[Math.floor(Math.random()*roles.length)];
+  var pc=mood==='A'?'暴躁老哥':mood==='B'?'知性姐姐':'默认';
+  document.getElementById('rbadge').textContent=rc+' × '+pc;
+  document.getElementById('rav').textContent=emojis[roles.indexOf(rc)];
+  document.getElementById('rtitle').textContent='今日推荐';
+  var qs=quotes[mood];
+  document.getElementById('rquote').textContent='"'+qs[Math.floor(Math.random()*qs.length)]+'"';
+  document.getElementById('result').style.display='block';
+  document.getElementById('pbar').style.width='100%';
+  localStorage.setItem('recommendRole',rc);
+  localStorage.setItem('recommendPersona',pc);
+}
+
+function go(){window.location.href='/chat';}
+
+fetch('/api/my_stats?u='+encodeURIComponent(un)).then(function(r){return r.json()}).then(function(d){
+  document.getElementById('tmsgs').textContent=d.total||0;
+  document.getElementById('frole').textContent=d.fav||'-';
+});
+</script>
+</body>
+</html>
